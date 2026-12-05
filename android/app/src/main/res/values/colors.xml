@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="purple_primary">#9333EA</color>
+    <color name="purple_dark">#581C87</color>
+    <color name="purple_light">#C084FC</color>
+    <color name="slate_900">#0F172A</color>
+    <color name="slate_100">#F1F5F9</color>
+    <color name="transparent">#00000000</color>
+</resources>

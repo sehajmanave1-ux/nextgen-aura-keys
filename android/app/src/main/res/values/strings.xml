@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BlurBoard</string>
+    <string name="ime_name">BlurBoard Translucent Keyboard</string>
+    <string name="subtype_en_us">English (US)</string>
+    <string name="setup_title">Set up BlurBoard</string>
+    <string name="setup_subtitle">Enjoy translucent frosted-glass blur, custom keycaps, and on-device Nād voice recognition.</string>
+    <string name="step_enable_ime">1. Enable BlurBoard in Settings</string>
+    <string name="step_select_ime">2. Select BlurBoard as Active Keyboard</string>
+    <string name="step_test_ime">3. Test typing in the sandbox</string>
+    <string name="btn_enable">Enable Keyboard</string>
+    <string name="btn_select">Switch Keyboard</string>
+    <string name="test_hint">Tap here to test your translucent BlurBoard...</string>
+</resources>

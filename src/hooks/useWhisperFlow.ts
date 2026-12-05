@@ -94,6 +94,46 @@ export function useWhisperFlow({
   const startListening = useCallback(async () => {
     setErrorMessage(null);
 
+    // If running inside Android InputMethodService with native Nād speech engine
+    if (typeof window !== 'undefined' && window.AndroidKeyboard?.startNadListening) {
+      window.onNadSpeechResult = (text: string, isFinal: boolean) => {
+        setLastRawText(text);
+        if (isFinal) {
+          onTranscriptRef.current(text, text);
+          setStatus('idle');
+          setAudioLevel(0);
+          setSpectrum([0, 0, 0, 0, 0]);
+        }
+      };
+      window.onNadSpeechLevel = (lvl: number) => {
+        const clamped = Math.min(1, Math.max(0, lvl));
+        setAudioLevel(clamped);
+        setSpectrum([
+          clamped * 0.5,
+          clamped * 0.8,
+          clamped,
+          clamped * 0.85,
+          clamped * 0.6,
+        ]);
+      };
+      window.onNadSpeechError = (err: string) => {
+        setStatus('error');
+        setErrorMessage(err || 'On-device speech recognition error.');
+        setAudioLevel(0);
+        setSpectrum([0, 0, 0, 0, 0]);
+      };
+
+      try {
+        window.AndroidKeyboard.startNadListening();
+        setStatus('listening');
+        return;
+      } catch (err) {
+        setStatus('error');
+        setErrorMessage(err instanceof Error ? err.message : 'Could not start Android speech engine.');
+        return;
+      }
+    }
+
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setStatus('error');
       setErrorMessage('Microphone recording is not supported in this browser.');
@@ -253,6 +293,16 @@ export function useWhisperFlow({
   }, [cleanupAudioPipeline]);
 
   const stopListening = useCallback(() => {
+    if (typeof window !== 'undefined' && window.AndroidKeyboard?.stopNadListening) {
+      try {
+        window.AndroidKeyboard.stopNadListening();
+      } catch {
+        // Ignore native stop errors
+      }
+      setStatus('idle');
+      return;
+    }
+
     const recorder = mediaRecorderRef.current;
     if (recorder && recorder.state !== 'inactive') {
       recorder.stop();

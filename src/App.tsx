@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
+import { BlurKeyboard } from './components/BlurKeyboard';
 import { PhonePlayground } from './components/PhonePlayground';
 import { SettingsInspector } from './components/SettingsInspector';
+import {
+  backspaceAndroid,
+  commitToAndroid,
+  deleteWordAndroid,
+  isNativeAndroidIme,
+  moveCursorAndroid,
+  sendEnterAndroid,
+  triggerAndroidHaptic,
+} from './utils/androidBridge';
 import {
   AURA_THEME_PRESETS,
   DEFAULT_SETTINGS,
@@ -209,6 +219,8 @@ export default function App() {
   }, []);
 
   const handleInsertText = (text: string) => {
+    commitToAndroid(text);
+    triggerAndroidHaptic(9);
     setLastAutoCorrect(null);
     const before = draftText.slice(0, cursorPos);
     const after = draftText.slice(cursorPos);
@@ -236,6 +248,11 @@ export default function App() {
       !/[\s.!?]$/.test(before.slice(0, -1))
     ) {
       lastSpaceTapRef.current = 0;
+      if (isNativeAndroidIme()) {
+        backspaceAndroid();
+        commitToAndroid('. ');
+        triggerAndroidHaptic(9);
+      }
       const convertedBefore = before.slice(0, -1) + '. ';
       const nextText = convertedBefore + after;
       const nextCursor = convertedBefore.length;
@@ -249,6 +266,8 @@ export default function App() {
     }
 
     lastSpaceTapRef.current = now;
+    commitToAndroid(' ');
+    triggerAndroidHaptic(9);
 
     // Check autocorrect on active token
     if (
@@ -259,6 +278,12 @@ export default function App() {
     ) {
       const start = predictions.wordStartIndex;
       const corrected = predictions.autoCorrectCandidate;
+      if (isNativeAndroidIme()) {
+        for (let i = 0; i < predictions.activeWord.length + 1; i++) {
+          backspaceAndroid();
+        }
+        commitToAndroid(corrected + ' ');
+      }
       const updatedBefore = before.slice(0, start) + corrected + ' ';
       const nextText = updatedBefore + after;
       const nextCursor = updatedBefore.length;
@@ -298,6 +323,9 @@ export default function App() {
   };
 
   const handleBackspace = () => {
+    backspaceAndroid();
+    triggerAndroidHaptic(9);
+
     // Immediate backspace after autocorrect reverts the correction (classic Gboard behavior)
     if (lastAutoCorrect && cursorPos === lastAutoCorrect.endIndex) {
       const { original, startIndex, endIndex } = lastAutoCorrect;
@@ -325,6 +353,8 @@ export default function App() {
   };
 
   const handleDeleteWord = () => {
+    deleteWordAndroid();
+    triggerAndroidHaptic(12);
     setLastAutoCorrect(null);
     if (cursorPos === 0) return;
     const before = draftText.slice(0, cursorPos);
@@ -339,11 +369,19 @@ export default function App() {
   };
 
   const handleMoveCursor = (delta: number) => {
+    moveCursorAndroid(delta);
     setCursorPos((prev) => Math.max(0, Math.min(draftText.length, prev + delta)));
   };
 
   const handleApplySuggestion = (word: string) => {
     setLastAutoCorrect(null);
+    if (isNativeAndroidIme()) {
+      for (let i = 0; i < predictions.activeWord.length; i++) {
+        backspaceAndroid();
+      }
+      commitToAndroid(word + ' ');
+      triggerAndroidHaptic(9);
+    }
     const before = draftText.slice(0, cursorPos);
     const after = draftText.slice(cursorPos);
     const updatedBefore =
@@ -358,6 +396,13 @@ export default function App() {
   };
 
   const handleSendMessage = () => {
+    if (isNativeAndroidIme()) {
+      sendEnterAndroid();
+      triggerAndroidHaptic(14);
+      setDraftText('');
+      setCursorPos(0);
+      return;
+    }
     const trimmed = draftText.trim();
     if (!trimmed) return;
     const now = new Date();
@@ -426,10 +471,53 @@ export default function App() {
     setActivePanel('keyboard');
   }, []);
 
-  const handlePasteClip = (text: string) => {
+  const handlePasteClip = useCallback((text: string) => {
     setKeyboardOpen(true);
     handleInsertText(text);
-  };
+  }, []);
+
+  const isImeMode = isNativeAndroidIme();
+
+  if (isImeMode) {
+    return (
+      <div className="w-full h-screen bg-transparent flex flex-col justify-end select-none overflow-hidden touch-none">
+        <BlurKeyboard
+          settings={settings}
+          isDark={isKeyboardDark}
+          activePanel={activePanel}
+          onChangePanel={setActivePanel}
+          shiftState={shiftState}
+          onChangeShift={setShiftState}
+          layer={layer}
+          onChangeLayer={setLayer}
+          predictions={predictions}
+          draftText={draftText}
+          recentEmojis={recentEmojis}
+          clipboardItems={clipboardItems}
+          onInsertText={handleInsertText}
+          onCommitSpace={handleCommitSpace}
+          onBackspace={handleBackspace}
+          onDeleteWord={handleDeleteWord}
+          onMoveCursor={handleMoveCursor}
+          onApplySuggestion={handleApplySuggestion}
+          onSubmit={handleSendMessage}
+          onToggleCollapse={() => {
+            sendEnterAndroid();
+          }}
+          onUpdateSettings={handleUpdateSettings}
+          onResetDefaults={handleResetDefaults}
+          onTogglePinClip={handleTogglePinClip}
+          onDeleteClip={handleDeleteClip}
+          onSaveDraftToClip={() => {
+            if (draftText.trim()) {
+              handleCopyToClipboard(draftText.trim());
+            }
+          }}
+          onRecordEmoji={handleRecordEmoji}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-[100dvh] bg-[#F4F6F9] dark:bg-[#0B0E14] text-slate-900 dark:text-slate-100 transition-colors flex flex-col">
