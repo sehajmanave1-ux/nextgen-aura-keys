@@ -1,0 +1,6 @@
+{
+  "name": "BlurBoard",
+  "description": "Translucent blur keyboard playground inspired by BlurKeyboardSample with Gboard typing intelligence, autocorrect, emoji picker, clipboard history, and live settings.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
